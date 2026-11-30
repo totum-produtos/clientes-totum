@@ -66,4 +66,4 @@ jobs:
             echo "Secrets do Coolify ausentes: imagem publicada, deploy nao disparado."
             exit 0
           fi
-          curl -fsS --max-time 60 -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
+          curl -fsS --max-time 60 -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
