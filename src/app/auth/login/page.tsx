@@ -28,6 +28,27 @@ export default function LoginPage() {
   const [magicLinkError, setMagicLinkError] = useState("");
   const [magicLinkSent, setMagicLinkSent] = useState(false);
 
+  const [emailCodeEmail, setEmailCodeEmail] = useState("");
+  const [emailCodeValue, setEmailCodeValue] = useState("");
+  const [emailCodeStep, setEmailCodeStep] = useState<"request" | "verify">("request");
+  const [emailCodeLoading, setEmailCodeLoading] = useState(false);
+  const [emailCodeError, setEmailCodeError] = useState("");
+
+  // Pós-autenticação compartilhado: respeita MFA (aal2) e depois segue o
+  // redirect do SSO do zap, ou cai em /app.
+  const redirectAfterAuth = async (client: Awaited<ReturnType<typeof createSPASassClient>>) => {
+    const supabase = client.getSupabaseClient();
+    const { data: mfaData, error: mfaError } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (mfaError) throw mfaError;
+
+    if (mfaData.nextLevel === "aal2" && mfaData.nextLevel !== mfaData.currentLevel) {
+      router.push("/auth/2fa");
+    } else {
+      router.push(postLoginPath());
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
@@ -38,21 +59,59 @@ export default function LoginPage() {
       const { error: signInError } = await client.loginEmail(email, password);
       if (signInError) throw signInError;
 
-      const supabase = client.getSupabaseClient();
-      const { data: mfaData, error: mfaError } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (mfaError) throw mfaError;
-
-      if (mfaData.nextLevel === "aal2" && mfaData.nextLevel !== mfaData.currentLevel) {
-        router.push("/auth/2fa");
-      } else {
-        router.push(postLoginPath());
-      }
+      await redirectAfterAuth(client);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ocorreu um erro inesperado");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Passo 1: envia o código de 6 dígitos para o e-mail.
+  const handleEmailCodeRequest = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setEmailCodeError("");
+    setEmailCodeLoading(true);
+
+    try {
+      const client = await createSPASassClient();
+      const { error: otpError } = await client.sendEmailOtp(emailCodeEmail);
+      if (otpError) throw otpError;
+      setEmailCodeValue("");
+      setEmailCodeStep("verify");
+    } catch (err) {
+      setEmailCodeError(err instanceof Error ? err.message : "Ocorreu um erro inesperado");
+    } finally {
+      setEmailCodeLoading(false);
+    }
+  };
+
+  // Passo 2: valida o código e estabelece a sessão (sem redirect/PKCE).
+  const handleEmailCodeVerify = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setEmailCodeError("");
+    setEmailCodeLoading(true);
+
+    try {
+      const client = await createSPASassClient();
+      const { error: verifyError } = await client.verifyEmailOtp(
+        emailCodeEmail,
+        emailCodeValue.trim()
+      );
+      if (verifyError) throw verifyError;
+
+      await redirectAfterAuth(client);
+    } catch (err) {
+      setEmailCodeError(err instanceof Error ? err.message : "Código inválido ou expirado");
+    } finally {
+      setEmailCodeLoading(false);
+    }
+  };
+
+  const handleEmailCodeReset = () => {
+    setEmailCodeStep("request");
+    setEmailCodeValue("");
+    setEmailCodeError("");
   };
 
   const handleGoogleClick = async () => {
@@ -118,6 +177,16 @@ export default function LoginPage() {
         setMagicLinkSent(false);
         setMagicLinkError("");
       }}
+      emailCodeEmail={emailCodeEmail}
+      onEmailCodeEmailChange={setEmailCodeEmail}
+      onEmailCodeRequest={handleEmailCodeRequest}
+      emailCodeValue={emailCodeValue}
+      onEmailCodeValueChange={setEmailCodeValue}
+      onEmailCodeVerify={handleEmailCodeVerify}
+      emailCodeStep={emailCodeStep}
+      emailCodeLoading={emailCodeLoading}
+      emailCodeError={emailCodeError}
+      onEmailCodeReset={handleEmailCodeReset}
     />
   );
 }

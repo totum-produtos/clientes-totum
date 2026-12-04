@@ -1,0 +1,24 @@
+<!--
+  Template de e-mail do GoTrue para magic link / código OTP (type "magic_link").
+  Inclui o código de 6 dígitos ({{ .Token }}) E o link ({{ .ConfirmationURL }}),
+  então tanto o login por código quanto o magic link funcionam com o mesmo e-mail.
+
+  Servido estaticamente pelo app em:
+    https://cliente.grupototum.com/templates/magic_link.html
+
+  Para ativar no GoTrue (Supabase self-hosted), após este arquivo estar no ar:
+    docker-compose.override.yml (serviço auth):
+      environment:
+        GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: /templates/magic_link.html
+    e recriar: docker compose up -d auth
+  (o GoTrue resolve o caminho relativo contra GOTRUE_SITE_URL)
+-->
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:#1b1728;padding:8px">
+  <h2 style="color:#1b1728;margin:0 0 12px">Acesso à Central do Cliente Totum</h2>
+  <p style="margin:0 0 8px">Use o código abaixo para entrar:</p>
+  <p style="font-size:30px;font-weight:bold;letter-spacing:8px;background:#f4f4f5;padding:16px;text-align:center;border-radius:10px;margin:8px 0">{{ .Token }}</p>
+  <p style="margin:0 0 16px;color:#555">O código expira em 1 hora.</p>
+  <p style="margin:0 0 8px;color:#555">Ou entre com um clique:</p>
+  <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="background:#da2128;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;display:inline-block">Entrar agora</a></p>
+  <p style="color:#999;font-size:12px;margin:0">Se você não solicitou este acesso, ignore este e-mail.</p>
+</div>
