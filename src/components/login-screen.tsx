@@ -54,6 +54,17 @@ interface LoginScreenProps {
   magicLinkError: string;
   magicLinkSent: boolean;
   onMagicLinkReset: () => void;
+
+  emailCodeEmail: string;
+  onEmailCodeEmailChange: (value: string) => void;
+  onEmailCodeRequest: (event: React.FormEvent<HTMLFormElement>) => void;
+  emailCodeValue: string;
+  onEmailCodeValueChange: (value: string) => void;
+  onEmailCodeVerify: (event: React.FormEvent<HTMLFormElement>) => void;
+  emailCodeStep: "request" | "verify";
+  emailCodeLoading: boolean;
+  emailCodeError: string;
+  onEmailCodeReset: () => void;
 }
 
 export function LoginScreen({
@@ -77,8 +88,18 @@ export function LoginScreen({
   magicLinkError,
   magicLinkSent,
   onMagicLinkReset,
+  emailCodeEmail,
+  onEmailCodeEmailChange,
+  onEmailCodeRequest,
+  emailCodeValue,
+  onEmailCodeValueChange,
+  onEmailCodeVerify,
+  emailCodeStep,
+  emailCodeLoading,
+  emailCodeError,
+  onEmailCodeReset,
 }: LoginScreenProps) {
-  const [mode, setMode] = React.useState<"password" | "magic-link">("password");
+  const [mode, setMode] = React.useState<"password" | "magic-link" | "email-code">("password");
 
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-[#1b1728] p-4">
@@ -155,10 +176,10 @@ export function LoginScreen({
                   <button
                     type="button"
                     className={ghostButton}
-                    onClick={() => setMode(mode === "password" ? "magic-link" : "password")}
+                    onClick={() => setMode(mode === "password" ? "email-code" : "password")}
                   >
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    Magic Link
+                    {mode === "password" ? "Sem senha" : "Usar senha"}
                   </button>
                 </div>
 
@@ -168,7 +189,11 @@ export function LoginScreen({
                   </div>
                   <div className="relative flex justify-center">
                     <span className="bg-[#272333] px-3 text-[12px] text-muted-soft">
-                      {mode === "password" ? "ou continue com e-mail" : "vamos enviar um link de acesso"}
+                      {mode === "password"
+                        ? "ou continue com e-mail"
+                        : mode === "email-code"
+                          ? "enviamos um código para o seu e-mail"
+                          : "vamos enviar um link de acesso"}
                     </span>
                   </div>
                 </div>
@@ -239,6 +264,111 @@ export function LoginScreen({
                       )}
                     </button>
                   </form>
+                ) : mode === "email-code" ? (
+                  <form
+                    className="space-y-5"
+                    onSubmit={emailCodeStep === "request" ? onEmailCodeRequest : onEmailCodeVerify}
+                  >
+                    {emailCodeError ? (
+                      <div className="flex items-start gap-2 rounded-[6px] bg-danger-bg p-4 text-sm text-danger-text shadow-[inset_0_0_0_1px_hsla(0,0%,100%,0.08)]">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{emailCodeError}</span>
+                      </div>
+                    ) : null}
+
+                    {emailCodeStep === "request" ? (
+                      <>
+                        <div className="space-y-2">
+                          <label htmlFor="email-code-email" className="text-[14px] text-muted-soft">
+                            E-mail
+                          </label>
+                          <input
+                            id="email-code-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            required
+                            value={emailCodeEmail}
+                            onChange={(e) => onEmailCodeEmailChange(e.target.value)}
+                            placeholder="voce@empresa.com"
+                            className={fieldClass}
+                          />
+                        </div>
+
+                        <button type="submit" disabled={emailCodeLoading} className={cn(primaryButton, "group")}>
+                          {emailCodeLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <>
+                              Enviar código
+                              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setMode("magic-link")}
+                          className="w-full text-center text-[14px] text-muted-soft hover:text-white"
+                        >
+                          Prefiro receber um link
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-start gap-2 rounded-[6px] bg-navy-elevated p-4 text-sm text-white-soft shadow-[inset_0_0_0_1px_hsla(0,0%,100%,0.08)]">
+                          <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                          <span>
+                            Enviamos um código de 6 dígitos para{" "}
+                            <span className="text-white">{emailCodeEmail}</span>. Ele expira em 1 hora.
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label htmlFor="email-code" className="text-[14px] text-muted-soft">
+                            Código de acesso
+                          </label>
+                          <input
+                            id="email-code"
+                            name="one-time-code"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            pattern="[0-9]*"
+                            maxLength={6}
+                            required
+                            value={emailCodeValue}
+                            onChange={(e) => onEmailCodeValueChange(e.target.value.replace(/\D/g, ""))}
+                            placeholder="000000"
+                            className={cn(fieldClass, "text-center text-[22px] tracking-[0.5em]")}
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={emailCodeLoading || emailCodeValue.length < 6}
+                          className={cn(primaryButton, "group")}
+                        >
+                          {emailCodeLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <>
+                              Confirmar e entrar
+                              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={onEmailCodeReset}
+                          className="w-full text-center text-[14px] text-muted-soft hover:text-white"
+                        >
+                          Usar outro e-mail
+                        </button>
+                      </>
+                    )}
+                  </form>
                 ) : (
                   <form className="space-y-5" onSubmit={onMagicLinkSubmit}>
                     {magicLinkError ? (
@@ -274,6 +404,14 @@ export function LoginScreen({
                           <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
                         </>
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMode("email-code")}
+                      className="w-full text-center text-[14px] text-muted-soft hover:text-white"
+                    >
+                      Prefiro receber um código
                     </button>
 
                     <button
